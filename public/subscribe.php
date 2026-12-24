@@ -10,7 +10,7 @@ if (!rate_limit_ok('subscribe', 5, 600)) {
 }
 
 $input = read_json_body();
-$email = isset($input['email']) ? trim($input['email']) : '';
+$email = input_string($input, 'email');
 
 if (honeypot_tripped($input)) {
     respond_fake_success();

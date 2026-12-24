@@ -2,6 +2,13 @@
 // Shared request guards for the site's mail-sending endpoints
 // (subscribe.php, contact.php, waitlist.php).
 
+// Never show PHP errors (which include file paths) to visitors.
+ini_set('display_errors', '0');
+
+const MAX_BODY_BYTES    = 65536;
+const MAX_NAME_BYTES    = 200;
+const MAX_MESSAGE_BYTES = 10000;
+
 // Origins allowed to read the JSON response via CORS. Requests from
 // other origins still execute (CORS only blocks the browser from
 // reading the response), so this is paired with rate limiting below,
@@ -97,16 +104,36 @@ function strip_header_injection(string $value): string
 
 function read_json_body(): array
 {
-    $input = json_decode((string) file_get_contents('php://input'), true);
+    // Read one byte past the limit so oversized bodies can be detected
+    // without loading them in full.
+    $raw = (string) file_get_contents('php://input', false, null, 0, MAX_BODY_BYTES + 1);
+    if (strlen($raw) > MAX_BODY_BYTES) {
+        reject_too_long();
+    }
+    $input = json_decode($raw, true);
     return is_array($input) ? $input : [];
+}
+
+// Returns a trimmed string field, or '' if it is missing or not a string.
+function input_string(array $input, string $key): string
+{
+    $value = $input[$key] ?? '';
+    return is_string($value) ? trim($value) : '';
+}
+
+function reject_too_long(): void
+{
+    http_response_code(413);
+    echo json_encode(['error' => 'Your message is too long. Please shorten it and try again.']);
+    exit;
 }
 
 // Honeypot field: bots that fill in this hidden field get a fake
 // success response so they don't learn they were caught.
 function honeypot_tripped(array $input): bool
 {
-    $value = isset($input['website']) ? trim((string) $input['website']) : '';
-    return $value !== '';
+    $value = $input['website'] ?? '';
+    return !is_string($value) || trim($value) !== '';
 }
 
 function respond_fake_success(): void

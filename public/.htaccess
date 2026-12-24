@@ -1,0 +1,21 @@
+# Do not list directory contents.
+Options -Indexes
+
+# Redirect HTTP to HTTPS. The X-Forwarded-Proto check avoids a redirect loop
+# if TLS is terminated by a proxy in front of Apache.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # 30 days. Raise to a year once HTTPS is confirmed stable.
+  Header always set Strict-Transport-Security "max-age=2592000"
+  # The rest of the CSP is a <meta> tag added by vite.config.js.
+  Header always set Content-Security-Policy "frame-ancestors 'self'"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

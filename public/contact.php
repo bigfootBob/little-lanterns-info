@@ -10,9 +10,9 @@ if (!rate_limit_ok('contact', 5, 600)) {
 }
 
 $input   = read_json_body();
-$name    = isset($input['name'])    ? trim($input['name'])    : '';
-$email   = isset($input['email'])   ? trim($input['email'])   : '';
-$message = isset($input['message']) ? trim($input['message']) : '';
+$name    = input_string($input, 'name');
+$email   = input_string($input, 'email');
+$message = input_string($input, 'message');
 
 if (honeypot_tripped($input)) {
     respond_fake_success();
@@ -22,6 +22,10 @@ if ($name === '' || $message === '') {
     http_response_code(400);
     echo json_encode(['error' => 'Name and message are required']);
     exit;
+}
+
+if (strlen($name) > MAX_NAME_BYTES || strlen($message) > MAX_MESSAGE_BYTES) {
+    reject_too_long();
 }
 
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {

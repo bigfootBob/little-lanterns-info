@@ -20,25 +20,64 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/children/$(childId)).data.caregivers;
     }
 
+    // Entries can never be moved into another child's log.
+    function childIdUnchanged() {
+      return request.resource.data.childId == resource.data.childId;
+    }
+
+    // The owner manages the caregiver list. Profiles without an `ownerId`
+    // fall back to the first caregiver, who is the creator for any profile
+    // created under these rules.
+    function ownerOf(child) {
+      return child.get('ownerId', child.caregivers[0]);
+    }
+
+    function caregiversUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['caregivers', 'ownerId']);
+    }
+
+    // The owner may change caregivers, but must stay on the list and cannot
+    // hand ownership to someone else.
+    function isValidOwnerUpdate() {
+      return request.auth.uid == ownerOf(resource.data)
+        && request.resource.data.caregivers is list
+        && request.auth.uid in request.resource.data.caregivers
+        && ownerOf(request.resource.data) == request.auth.uid;
+    }
+
     match /children/{childId} {
       allow read: if isSignedIn() && request.auth.uid in resource.data.caregivers;
-      allow create: if isSignedIn() && request.auth.uid in request.resource.data.caregivers;
-      allow update, delete: if isCaregiverOf(childId);
+      // Creators start as the only caregiver, so nobody can push a profile
+      // into another user's account.
+      allow create: if isSignedIn()
+        && request.resource.data.caregivers == [request.auth.uid]
+        && ownerOf(request.resource.data) == request.auth.uid;
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.caregivers
+        && (caregiversUnchanged() || isValidOwnerUpdate());
+      // Deleting only the profile would orphan its logs, and anyone who knows
+      // the ID could then recreate it and read them. Delete the profile and
+      // its logs together from trusted server code (Admin SDK) instead.
+      allow delete: if false;
     }
 
     match /episodes/{episodeId} {
-      allow read, update, delete: if isCaregiverOf(resource.data.childId);
+      allow read, delete: if isCaregiverOf(resource.data.childId);
       allow create: if isCaregiverOf(request.resource.data.childId);
+      allow update: if isCaregiverOf(resource.data.childId) && childIdUnchanged();
     }
 
     match /gi_logs/{logId} {
-      allow read, update, delete: if isCaregiverOf(resource.data.childId);
+      allow read, delete: if isCaregiverOf(resource.data.childId);
       allow create: if isCaregiverOf(request.resource.data.childId);
+      allow update: if isCaregiverOf(resource.data.childId) && childIdUnchanged();
     }
 
     match /health_notes/{noteId} {
-      allow read, update, delete: if isCaregiverOf(resource.data.childId);
+      allow read, delete: if isCaregiverOf(resource.data.childId);
       allow create: if isCaregiverOf(request.resource.data.childId);
+      allow update: if isCaregiverOf(resource.data.childId) && childIdUnchanged();
     }
 
     // Deny everything else by default.

@@ -10,9 +10,9 @@ if (!rate_limit_ok('waitlist', 5, 600)) {
 }
 
 $input = read_json_body();
-$name  = isset($input['name'])  ? trim($input['name'])  : '';
-$email = isset($input['email']) ? trim($input['email']) : '';
-$role  = isset($input['role'])  ? trim($input['role'])  : '';
+$name  = input_string($input, 'name');
+$email = input_string($input, 'email');
+$role  = input_string($input, 'role');
 
 if (honeypot_tripped($input)) {
     respond_fake_success();
@@ -23,6 +23,10 @@ if ($name === '' || !in_array($role, $allowed_roles, true)) {
     http_response_code(400);
     echo json_encode(['error' => 'Name and role are required']);
     exit;
+}
+
+if (strlen($name) > MAX_NAME_BYTES) {
+    reject_too_long();
 }
 
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
