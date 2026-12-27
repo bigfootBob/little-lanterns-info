@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 *.env
+
+# Personal to-do list, kept only on our own machines
+todo.md
