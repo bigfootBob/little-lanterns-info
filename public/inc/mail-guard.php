@@ -9,11 +9,10 @@ const MAX_BODY_BYTES    = 65536;
 const MAX_NAME_BYTES    = 200;
 const MAX_MESSAGE_BYTES = 10000;
 
-// Origins allowed to read the JSON response via CORS. Requests from
-// other origins still execute (CORS only blocks the browser from
-// reading the response), so this is paired with rate limiting below,
-// not relied on alone. Update this list if the production domain
-// changes.
+// The only sites whose pages may use these forms. Browsers always send the
+// Origin header with a POST, so other websites are refused. Scripts can fake
+// or omit it, so this is paired with rate limiting below. Update this list if
+// the production domain changes.
 const ALLOWED_ORIGINS = [
     'https://littlelanterns.info',
     'https://www.littlelanterns.info',
@@ -26,6 +25,10 @@ function send_cors_headers(): void
     if (in_array($origin, ALLOWED_ORIGINS, true)) {
         header('Access-Control-Allow-Origin: ' . $origin);
         header('Vary: Origin');
+    } elseif ($origin !== '') {
+        http_response_code(403);
+        echo json_encode(['error' => 'Not allowed']);
+        exit;
     }
     header('Access-Control-Allow-Methods: POST, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type');

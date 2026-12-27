@@ -28,6 +28,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- only affects hot reload in development
 export function useAuth() {
   return useContext(AuthContext);
 }

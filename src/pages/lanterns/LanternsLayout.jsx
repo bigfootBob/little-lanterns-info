@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useChildren } from '../../hooks/useFirestoreData';
@@ -9,10 +9,11 @@ function LanternsLayout() {
   const { children, loading: childrenLoading }           = useChildren(user?.uid);
   const [selectedChildId, setSelectedChildId]            = useState(null);
 
-  // Auto-select when there is exactly one child profile
-  useEffect(() => {
-    if (children.length === 1) setSelectedChildId(children[0].id);
-  }, [children]);
+  // Auto-select when there is exactly one child profile. A selection only
+  // counts while that child is still in the signed-in user's list.
+  const childId = children.length === 1
+    ? children[0].id
+    : (children.find((c) => c.id === selectedChildId)?.id ?? null);
 
   // ── Auth loading ────────────────────────────────────────
   if (authLoading) {
@@ -75,7 +76,7 @@ function LanternsLayout() {
               <label htmlFor="child-select">Viewing:</label>
               <select
                 id="child-select"
-                value={selectedChildId ?? ''}
+                value={childId ?? ''}
                 onChange={(e) => setSelectedChildId(e.target.value)}
               >
                 <option value="" disabled>Select a child</option>
@@ -94,7 +95,7 @@ function LanternsLayout() {
           <NavLink to="notes">Group Notes</NavLink>
         </nav>
 
-        <LanternsContext.Provider value={{ childId: selectedChildId }}>
+        <LanternsContext.Provider value={{ childId }}>
           <div className="lanterns-content">
             <Outlet />
           </div>

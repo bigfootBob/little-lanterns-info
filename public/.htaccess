@@ -8,6 +8,15 @@ Options -Indexes
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  # Shared PHP code is not a page.
+  RewriteRule ^inc/ - [R=404,L]
+
+  # Pages such as /about are drawn by the app, so refreshing or sharing one
+  # must serve index.html. Names with a dot (files) still give a real 404.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^[^.]+$ /index.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
